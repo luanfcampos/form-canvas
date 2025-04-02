@@ -1,0 +1,6 @@
+@import "tailwindcss";
+
+.workspace {
+  background-image: radial-gradient(#dce0e9 0.8px, transparent 0.8px);
+  background-size: 16px 16px;
+}
