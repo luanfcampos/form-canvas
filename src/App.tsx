@@ -1,7 +1,10 @@
+import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
+import { InsertionPoint, PaletteItem } from './editor/DragControls'
+import { insertFromDrag } from './editor/drag'
 import { Inspector } from './editor/Inspector'
 import { useEffect, useRef, useState } from 'react'
 import { ClipboardList, LayoutGrid, SlidersHorizontal } from 'lucide-react'
-import { createField, createForm, duplicateField, exampleForm, fieldCatalog, insertField, moveField, removeField, type FieldType } from './model/form'
+import { createField, createForm, duplicateField, exampleForm, fieldCatalog, insertField, moveField, removeField, type FieldType, createId } from './model/form'
 
 export function App() {
   const [form, setForm] = useState(exampleForm)
@@ -13,6 +16,15 @@ export function App() {
   useEffect(() => {
     if (replacement) dialog.current?.showModal()
   }, [replacement])
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }), useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 6 } }), useSensor(KeyboardSensor))
+  function onDragEnd(event: DragEndEvent) {
+    const next = insertFromDrag(form, String(event.active.id), event.over ? String(event.over.id) : null, createId)
+    if (next === form) return
+    const inserted = next.fields.find(item => !form.fields.some(previous => previous.id === item.id))
+    setForm(next)
+    setSelected(inserted?.id ?? null)
+    if (inserted) setAnnouncement(`${inserted.label} adicionado na posição ${next.fields.indexOf(inserted) + 1}.`)
+  }
   const field = form.fields.find(item => item.id === selected)
 
   function add(type: FieldType) {
@@ -48,16 +60,25 @@ export function App() {
         <button className="rounded border border-slate-400 px-3 py-2 focus-visible:outline-2 focus-visible:outline-indigo-700" onClick={event => { trigger.current = event.currentTarget; setReplacement('blank') }}>Novo em branco</button>
         <button className="rounded border border-slate-400 px-3 py-2 focus-visible:outline-2 focus-visible:outline-indigo-700" onClick={event => { trigger.current = event.currentTarget; setReplacement('example') }}>Carregar exemplo</button>
       </header>
-      <div className="grid flex-1 grid-cols-1 wrap-anywhere md:grid-cols-[12rem_minmax(0,1fr)] xl:grid-cols-[16rem_minmax(0,1fr)_18rem]">
+      <DndContext sensors={sensors} onDragEnd={onDragEnd} accessibility={{
+        screenReaderInstructions: { draggable: 'Para iniciar o arraste, pressione espaço. Use as setas para mover, espaço para soltar e Escape para cancelar.' },
+        announcements: {
+          onDragStart: () => 'Arraste iniciado.',
+          onDragOver: ({ over }) => over ? 'Destino de inserção selecionado.' : 'Fora da área de inserção.',
+          onDragEnd: ({ over }) => over ? 'Campo inserido.' : 'Arraste cancelado.',
+          onDragCancel: () => 'Arraste cancelado.',
+        },
+      }}><div className="grid flex-1 grid-cols-1 wrap-anywhere md:grid-cols-[12rem_minmax(0,1fr)] xl:grid-cols-[16rem_minmax(0,1fr)_18rem]">
         <aside aria-label="Campos" className="border-b border-slate-200 p-5 md:border-r md:border-b-0">
           <h2 id="palette-heading" tabIndex={-1} className="flex items-center gap-2 font-semibold"><LayoutGrid size={18} aria-hidden="true" /> Campos</h2>
-          <div className="mt-3 grid gap-2">{fieldCatalog.map(item => <button key={item.type} onClick={() => add(item.type)} className="rounded border border-slate-300 px-3 py-2 text-left text-sm hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-indigo-700">Adicionar {item.label}</button>)}</div>
+          <div className="mt-3 grid gap-2">{fieldCatalog.map(item => <PaletteItem key={item.type} type={item.type} label={item.label} onAdd={() => add(item.type)} />)}</div>
         </aside>
         <main className="workspace bg-slate-100 p-4 sm:p-8 xl:p-12">
           <article className="mx-auto max-w-3xl rounded-xl border border-slate-200 border-t-4 border-t-indigo-600 bg-white p-5 shadow-sm sm:p-8">
             <h1 className="text-2xl font-bold">{form.title}</h1>
+            <InsertionPoint index={0} empty={form.fields.length === 0} />
             {form.fields.length === 0 ? <p className="mt-6 rounded-lg border border-dashed border-slate-300 p-8 text-center">Formulário vazio. Adicione um campo.</p> : <ol className="mt-6 grid gap-3">{form.fields.map((item, index) => <li key={item.id} className={`rounded-lg border p-4 ${selected === item.id ? 'border-indigo-600' : 'border-slate-300'}`}>
-              <button id={`field-${item.id}`} onClick={() => setSelected(item.id)} className="font-semibold focus-visible:outline-2 focus-visible:outline-indigo-700">{item.label}</button>
+              {index > 0 && <InsertionPoint index={index} />}<button id={`field-${item.id}`} onClick={() => setSelected(item.id)} className="font-semibold focus-visible:outline-2 focus-visible:outline-indigo-700">{item.label}</button>
               <p className="text-sm text-slate-600">{fieldCatalog.find(entry => entry.type === item.type)?.label}</p>
               <div className="mt-3 flex flex-wrap gap-2 text-sm">
                 <button disabled={index === 0} onClick={() => move(item.id, index - 1)} aria-label={`Mover ${item.label} para cima`} className="rounded border px-2 py-1 disabled:opacity-40">Subir</button>
@@ -66,10 +87,11 @@ export function App() {
                 <button onClick={() => remove(item.id)} aria-label={`Excluir ${item.label}`} className="rounded border px-2 py-1">Excluir</button>
               </div>
             </li>)}</ol>}
+            {form.fields.length > 0 && <InsertionPoint index={form.fields.length} />}
           </article>
         </main>
         <aside aria-label="Propriedades" className="border-t border-slate-200 p-5 md:col-span-2 xl:col-auto xl:border-t-0 xl:border-l"><h2 className="flex items-center gap-2 font-semibold"><SlidersHorizontal size={18} aria-hidden="true" /> Propriedades</h2><div className="mt-3"><Inspector form={form} field={field} onChange={setForm} /></div></aside>
-      </div>
+      </div></DndContext>
       <div aria-live="polite" className="sr-only">{announcement}</div>
       {replacement && <dialog ref={dialog} aria-labelledby="confirm-title" onCancel={() => { setReplacement(null); requestAnimationFrame(() => trigger.current?.focus()) }} className="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl bg-white p-6 backdrop:bg-black/50"><h2 id="confirm-title" className="text-lg font-bold">Substituir formulário?</h2><p className="mt-2">O formulário atual será substituído.</p><div className="mt-4 flex gap-3"><button autoFocus className="rounded border px-3 py-2" onClick={() => { setReplacement(null); requestAnimationFrame(() => trigger.current?.focus()) }}>Cancelar</button><button className="rounded bg-indigo-700 px-3 py-2 text-white" onClick={replace}>Substituir</button></div></dialog>}
     </div>
