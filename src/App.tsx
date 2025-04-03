@@ -1,3 +1,4 @@
+import { Inspector } from './editor/Inspector'
 import { useEffect, useRef, useState } from 'react'
 import { ClipboardList, LayoutGrid, SlidersHorizontal } from 'lucide-react'
 import { createField, createForm, duplicateField, exampleForm, fieldCatalog, insertField, moveField, removeField, type FieldType } from './model/form'
@@ -67,7 +68,7 @@ export function App() {
             </li>)}</ol>}
           </article>
         </main>
-        <aside aria-label="Propriedades" className="border-t border-slate-200 p-5 md:col-span-2 xl:col-auto xl:border-t-0 xl:border-l"><h2 className="flex items-center gap-2 font-semibold"><SlidersHorizontal size={18} aria-hidden="true" /> Propriedades</h2><p className="mt-2 text-sm text-slate-600">{field ? field.label : 'Nenhum campo selecionado.'}</p></aside>
+        <aside aria-label="Propriedades" className="border-t border-slate-200 p-5 md:col-span-2 xl:col-auto xl:border-t-0 xl:border-l"><h2 className="flex items-center gap-2 font-semibold"><SlidersHorizontal size={18} aria-hidden="true" /> Propriedades</h2><div className="mt-3"><Inspector form={form} field={field} onChange={setForm} /></div></aside>
       </div>
       <div aria-live="polite" className="sr-only">{announcement}</div>
       {replacement && <dialog ref={dialog} aria-labelledby="confirm-title" onCancel={() => { setReplacement(null); requestAnimationFrame(() => trigger.current?.focus()) }} className="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl bg-white p-6 backdrop:bg-black/50"><h2 id="confirm-title" className="text-lg font-bold">Substituir formulário?</h2><p className="mt-2">O formulário atual será substituído.</p><div className="mt-4 flex gap-3"><button autoFocus className="rounded border px-3 py-2" onClick={() => { setReplacement(null); requestAnimationFrame(() => trigger.current?.focus()) }}>Cancelar</button><button className="rounded bg-indigo-700 px-3 py-2 text-white" onClick={replace}>Substituir</button></div></dialog>}

@@ -1,6 +1,8 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
-import { expect, it } from 'vitest'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, expect, it } from 'vitest'
 import { App } from './App'
+
+afterEach(cleanup)
 
 it('adds, moves, duplicates and removes fields and confirms replacement', () => {
   HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', '') }
@@ -20,4 +22,26 @@ it('adds, moves, duplicates and removes fields and confirms replacement', () => 
   fireEvent.click(screen.getByRole('button', { name: 'Carregar exemplo' }))
   fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
   expect(within(list).getAllByRole('listitem')).toHaveLength(2)
+})
+
+it('edits a selected field and preserves its last valid label', () => {
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Nome' }))
+  const label = screen.getByLabelText('Rótulo')
+  fireEvent.change(label, { target: { value: '' } })
+  expect(screen.getByRole('alert').textContent).toContain('Informe um rótulo')
+  expect(screen.getByRole('button', { name: 'Nome' })).toBeDefined()
+  fireEvent.change(label, { target: { value: 'Nome completo' } })
+  expect(screen.getByRole('button', { name: 'Nome completo' })).toBeDefined()
+})
+
+it('rejects duplicate choices while retaining the valid definition', () => {
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Turno' }))
+  const second = screen.getByLabelText('Opção 2')
+  fireEvent.change(second, { target: { value: ' MANHÃ ' } })
+  expect(screen.getByRole('alert').textContent).toContain('distintas')
+  fireEvent.change(second, { target: { value: 'Noite' } })
+  expect(screen.queryByRole('alert')).toBeNull()
+  expect((screen.getByLabelText('Opção 2') as HTMLInputElement).value).toBe('Noite')
 })
