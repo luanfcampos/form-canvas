@@ -58,3 +58,14 @@ it('undoes and redoes a field move without changing text input shortcuts', () =>
   fireEvent.keyDown(title, { key: 'z', ctrlKey: true })
   expect(screen.getAllByRole('listitem')[1]?.textContent).toContain('Turno')
 })
+
+it('switches the compact editor panels', () => {
+  render(<App />)
+  const fields = screen.getByRole('button', { name: 'Campos' })
+  const properties = screen.getByRole('button', { name: 'Propriedades' })
+  fireEvent.click(fields)
+  expect(fields.getAttribute('aria-expanded')).toBe('true')
+  fireEvent.click(properties)
+  expect(fields.getAttribute('aria-expanded')).toBe('false')
+  expect(properties.getAttribute('aria-expanded')).toBe('true')
+})

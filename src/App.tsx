@@ -34,6 +34,7 @@ export function App() {
   const [selected, setSelected] = useState<string | null>(null)
   const [replacement, setReplacement] = useState<'blank' | 'example' | null>(null)
   const [announcement, setAnnouncement] = useState('')
+  const [mobilePanel, setMobilePanel] = useState<'fields' | 'properties' | null>(null)
   const trigger = useRef<HTMLButtonElement | null>(null)
   const dialog = useRef<HTMLDialogElement | null>(null)
   useEffect(() => {
@@ -99,6 +100,10 @@ export function App() {
         <button className="rounded border border-slate-400 px-3 py-2 focus-visible:outline-2 focus-visible:outline-indigo-700" onClick={event => { trigger.current = event.currentTarget; setReplacement('blank') }}>Novo em branco</button>
         <button className="rounded border border-slate-400 px-3 py-2 focus-visible:outline-2 focus-visible:outline-indigo-700" onClick={event => { trigger.current = event.currentTarget; setReplacement('example') }}>Carregar exemplo</button>
       </header>
+      <nav aria-label="Painéis do editor" className="flex flex-wrap gap-2 border-b border-slate-200 p-3 md:hidden">
+        <button aria-expanded={mobilePanel === 'fields'} aria-controls="field-panel" onClick={() => setMobilePanel(current => current === 'fields' ? null : 'fields')} className="rounded border px-3 py-2">Campos</button>
+        <button aria-expanded={mobilePanel === 'properties'} aria-controls="properties-panel" onClick={() => setMobilePanel(current => current === 'properties' ? null : 'properties')} className="rounded border px-3 py-2">Propriedades</button>
+      </nav>
       <DndContext sensors={sensors} collisionDetection={collision} onDragEnd={onDragEnd} accessibility={{
         screenReaderInstructions: { draggable: 'Para iniciar o arraste, pressione espaço. Use as setas para mover, espaço para soltar e Escape para cancelar.' },
         announcements: {
@@ -108,7 +113,7 @@ export function App() {
           onDragCancel: () => 'Arraste cancelado.',
         },
       }}><div className="grid flex-1 grid-cols-1 wrap-anywhere md:grid-cols-[12rem_minmax(0,1fr)] xl:grid-cols-[16rem_minmax(0,1fr)_18rem]">
-        <aside aria-label="Campos" className="border-b border-slate-200 p-5 md:border-r md:border-b-0">
+        <aside id="field-panel" aria-label="Campos" className={`${mobilePanel === 'fields' ? 'block' : 'hidden'} border-b border-slate-200 p-5 md:block md:border-r md:border-b-0`}>
           <h2 id="palette-heading" tabIndex={-1} className="flex items-center gap-2 font-semibold"><LayoutGrid size={18} aria-hidden="true" /> Campos</h2>
           <div className="mt-3 grid gap-2">{fieldCatalog.map(item => <PaletteItem key={item.type} type={item.type} label={item.label} onAdd={() => add(item.type)} />)}</div>
         </aside>
@@ -129,7 +134,7 @@ export function App() {
             {form.fields.length > 0 && <InsertionPoint index={form.fields.length} />}
           </article>
         </main>
-        <aside aria-label="Propriedades" className="border-t border-slate-200 p-5 md:col-span-2 xl:col-auto xl:border-t-0 xl:border-l"><h2 className="flex items-center gap-2 font-semibold"><SlidersHorizontal size={18} aria-hidden="true" /> Propriedades</h2><div className="mt-3"><Inspector form={form} field={field} onChange={setForm} /></div></aside>
+        <aside id="properties-panel" aria-label="Propriedades" className={`${mobilePanel === 'properties' ? 'block' : 'hidden'} border-t border-slate-200 p-5 md:col-span-2 md:block xl:col-auto xl:border-t-0 xl:border-l`}><h2 className="flex items-center gap-2 font-semibold"><SlidersHorizontal size={18} aria-hidden="true" /> Propriedades</h2><div className="mt-3"><Inspector form={form} field={field} onChange={setForm} /></div></aside>
       </div></DndContext>
       <div aria-live="polite" className="sr-only">{announcement}</div>
       {replacement && <dialog ref={dialog} aria-labelledby="confirm-title" onCancel={() => { setReplacement(null); requestAnimationFrame(() => trigger.current?.focus()) }} className="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl bg-white p-6 backdrop:bg-black/50"><h2 id="confirm-title" className="text-lg font-bold">Substituir formulário?</h2><p className="mt-2">O formulário atual será substituído.</p><div className="mt-4 flex gap-3"><button autoFocus className="rounded border px-3 py-2" onClick={() => { setReplacement(null); requestAnimationFrame(() => trigger.current?.focus()) }}>Cancelar</button><button className="rounded bg-indigo-700 px-3 py-2 text-white" onClick={replace}>Substituir</button></div></dialog>}
