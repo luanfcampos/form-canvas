@@ -1,5 +1,6 @@
-import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
-import { InsertionPoint, PaletteItem } from './editor/DragControls'
+import { closestCenter, pointerWithin, DndContext, KeyboardSensor, PointerSensor, TouchSensor, type CollisionDetection, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
+import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable'
+import { InsertionPoint, PaletteItem, SortableField } from './editor/DragControls'
 import { insertFromDrag } from './editor/drag'
 import { Inspector } from './editor/Inspector'
 import { useEffect, useRef, useState } from 'react'
@@ -16,8 +17,20 @@ export function App() {
   useEffect(() => {
     if (replacement) dialog.current?.showModal()
   }, [replacement])
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }), useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 6 } }), useSensor(KeyboardSensor))
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }), useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 6 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }))
+  const collision: CollisionDetection = args => (args.pointerCoordinates ? pointerWithin : closestCenter)({ ...args, droppableContainers: args.droppableContainers.filter(item => String(item.id).startsWith(String(args.active.id).startsWith('palette:') ? 'insert:' : 'field:')) })
   function onDragEnd(event: DragEndEvent) {
+    if (String(event.active.id).startsWith('field:')) {
+      const id = String(event.active.id).slice(6)
+      const target = event.over && String(event.over.id).startsWith('field:') ? String(event.over.id).slice(6) : null
+      const index = form.fields.findIndex(item => item.id === target)
+      const old = form.fields.findIndex(item => item.id === id)
+      if (index >= 0 && old >= 0 && index !== old) {
+        move(id, index)
+        requestAnimationFrame(() => document.getElementById(`sortable-${id}`)?.querySelector<HTMLButtonElement>('button')?.focus())
+      }
+      return
+    }
     const next = insertFromDrag(form, String(event.active.id), event.over ? String(event.over.id) : null, createId)
     if (next === form) return
     const inserted = next.fields.find(item => !form.fields.some(previous => previous.id === item.id))
@@ -60,12 +73,12 @@ export function App() {
         <button className="rounded border border-slate-400 px-3 py-2 focus-visible:outline-2 focus-visible:outline-indigo-700" onClick={event => { trigger.current = event.currentTarget; setReplacement('blank') }}>Novo em branco</button>
         <button className="rounded border border-slate-400 px-3 py-2 focus-visible:outline-2 focus-visible:outline-indigo-700" onClick={event => { trigger.current = event.currentTarget; setReplacement('example') }}>Carregar exemplo</button>
       </header>
-      <DndContext sensors={sensors} onDragEnd={onDragEnd} accessibility={{
+      <DndContext sensors={sensors} collisionDetection={collision} onDragEnd={onDragEnd} accessibility={{
         screenReaderInstructions: { draggable: 'Para iniciar o arraste, pressione espaço. Use as setas para mover, espaço para soltar e Escape para cancelar.' },
         announcements: {
           onDragStart: () => 'Arraste iniciado.',
           onDragOver: ({ over }) => over ? 'Destino de inserção selecionado.' : 'Fora da área de inserção.',
-          onDragEnd: ({ over }) => over ? 'Campo inserido.' : 'Arraste cancelado.',
+          onDragEnd: ({ active, over }) => over ? (String(active.id).startsWith('field:') ? 'Campo reordenado.' : 'Campo inserido.') : 'Arraste cancelado.',
           onDragCancel: () => 'Arraste cancelado.',
         },
       }}><div className="grid flex-1 grid-cols-1 wrap-anywhere md:grid-cols-[12rem_minmax(0,1fr)] xl:grid-cols-[16rem_minmax(0,1fr)_18rem]">
@@ -77,7 +90,7 @@ export function App() {
           <article className="mx-auto max-w-3xl rounded-xl border border-slate-200 border-t-4 border-t-indigo-600 bg-white p-5 shadow-sm sm:p-8">
             <h1 className="text-2xl font-bold">{form.title}</h1>
             <InsertionPoint index={0} empty={form.fields.length === 0} />
-            {form.fields.length === 0 ? <p className="mt-6 rounded-lg border border-dashed border-slate-300 p-8 text-center">Formulário vazio. Adicione um campo.</p> : <ol className="mt-6 grid gap-3">{form.fields.map((item, index) => <li key={item.id} className={`rounded-lg border p-4 ${selected === item.id ? 'border-indigo-600' : 'border-slate-300'}`}>
+            {form.fields.length === 0 ? <p className="mt-6 rounded-lg border border-dashed border-slate-300 p-8 text-center">Formulário vazio. Adicione um campo.</p> : <SortableContext items={form.fields.map(item => `field:${item.id}`)} strategy={verticalListSortingStrategy}><ol className="mt-6 grid gap-3">{form.fields.map((item, index) => <SortableField key={item.id} id={item.id} label={item.label} selected={selected === item.id}>
               {index > 0 && <InsertionPoint index={index} />}<button id={`field-${item.id}`} onClick={() => setSelected(item.id)} className="font-semibold focus-visible:outline-2 focus-visible:outline-indigo-700">{item.label}</button>
               <p className="text-sm text-slate-600">{fieldCatalog.find(entry => entry.type === item.type)?.label}</p>
               <div className="mt-3 flex flex-wrap gap-2 text-sm">
@@ -86,7 +99,7 @@ export function App() {
                 <button onClick={() => { const next = duplicateField(form, item.id); setForm(next); setSelected(next.fields[index + 1]?.id ?? null); setAnnouncement(`${item.label} duplicado.`) }} aria-label={`Duplicar ${item.label}`} className="rounded border px-2 py-1">Duplicar</button>
                 <button onClick={() => remove(item.id)} aria-label={`Excluir ${item.label}`} className="rounded border px-2 py-1">Excluir</button>
               </div>
-            </li>)}</ol>}
+            </SortableField>)}</ol></SortableContext>}
             {form.fields.length > 0 && <InsertionPoint index={form.fields.length} />}
           </article>
         </main>
