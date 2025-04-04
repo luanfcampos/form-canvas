@@ -2,13 +2,35 @@ import { closestCenter, pointerWithin, DndContext, KeyboardSensor, PointerSensor
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { InsertionPoint, PaletteItem, SortableField } from './editor/DragControls'
 import { insertFromDrag } from './editor/drag'
+import { historyReducer, initialHistory } from './editor/history'
 import { Inspector } from './editor/Inspector'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useReducer, useRef, useState } from 'react'
 import { ClipboardList, LayoutGrid, SlidersHorizontal } from 'lucide-react'
-import { createField, createForm, duplicateField, exampleForm, fieldCatalog, insertField, moveField, removeField, type FieldType, createId } from './model/form'
+import { createField, createForm, duplicateField, exampleForm, fieldCatalog, insertField, moveField, removeField, type FieldType, type FormDefinition, createId } from './model/form'
 
 export function App() {
-  const [form, setForm] = useState(exampleForm)
+  const [history, dispatch] = useReducer(historyReducer, undefined, () => initialHistory(exampleForm()))
+  const form = history.present
+  const group = useRef<number | null>(null)
+  const groupCounter = useRef(0)
+  function setForm(value: FormDefinition | ((current: FormDefinition) => FormDefinition)) {
+    const next = typeof value === 'function' ? value(form) : value
+    dispatch({ type: 'change', value: next, group: group.current })
+  }
+  function endGroup() { group.current = null; dispatch({ type: 'endGroup' }) }
+  function travel(type: 'undo' | 'redo') { endGroup(); dispatch({ type }); setSelected(null) }
+  useEffect(() => {
+    function handleKey(event: KeyboardEvent) {
+      const target = event.target
+      if (target instanceof HTMLElement && (target.isContentEditable || target instanceof HTMLTextAreaElement || (target instanceof HTMLInputElement && !['checkbox', 'radio', 'button', 'submit'].includes(target.type)))) return
+      if (!(event.ctrlKey || event.metaKey) || event.altKey) return
+      const key = event.key.toLowerCase()
+      if (key === 'z') { event.preventDefault(); travel(event.shiftKey ? 'redo' : 'undo') }
+      else if (key === 'y' && !event.metaKey && !event.shiftKey) { event.preventDefault(); travel('redo') }
+    }
+    window.addEventListener('keydown', handleKey)
+    return () => window.removeEventListener('keydown', handleKey)
+  })
   const [selected, setSelected] = useState<string | null>(null)
   const [replacement, setReplacement] = useState<'blank' | 'example' | null>(null)
   const [announcement, setAnnouncement] = useState('')
@@ -66,10 +88,14 @@ export function App() {
     requestAnimationFrame(() => trigger.current?.focus())
   }
   return (
-    <div className="flex min-h-dvh flex-col bg-white text-slate-900">
+    <div className="flex min-h-dvh flex-col bg-white text-slate-900" onFocusCapture={event => {
+      if (event.target instanceof HTMLInputElement && ['text', 'number', 'date', 'email', 'url'].includes(event.target.type) || event.target instanceof HTMLTextAreaElement) group.current = ++groupCounter.current
+    }} onBlurCapture={event => { if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) endGroup() }}>
       <header className="flex flex-wrap items-center gap-3 border-b border-slate-200 px-4 py-3">
         <span className="rounded-lg bg-indigo-600 p-2 text-white"><ClipboardList size={20} aria-hidden="true" /></span>
         <span className="mr-auto text-lg font-bold">FormCanvas</span>
+        <button disabled={!history.past.length} onClick={() => travel('undo')} className="rounded border px-3 py-2 disabled:opacity-40">Desfazer</button>
+        <button disabled={!history.future.length} onClick={() => travel('redo')} className="rounded border px-3 py-2 disabled:opacity-40">Refazer</button>
         <button className="rounded border border-slate-400 px-3 py-2 focus-visible:outline-2 focus-visible:outline-indigo-700" onClick={event => { trigger.current = event.currentTarget; setReplacement('blank') }}>Novo em branco</button>
         <button className="rounded border border-slate-400 px-3 py-2 focus-visible:outline-2 focus-visible:outline-indigo-700" onClick={event => { trigger.current = event.currentTarget; setReplacement('example') }}>Carregar exemplo</button>
       </header>

@@ -45,3 +45,16 @@ it('rejects duplicate choices while retaining the valid definition', () => {
   expect(screen.queryByRole('alert')).toBeNull()
   expect((screen.getByLabelText('Opção 2') as HTMLInputElement).value).toBe('Noite')
 })
+
+it('undoes and redoes a field move without changing text input shortcuts', () => {
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Mover Turno para cima' }))
+  expect(screen.getAllByRole('listitem')[1]?.textContent).toContain('Turno')
+  fireEvent.click(screen.getByRole('button', { name: 'Desfazer' }))
+  expect(screen.getAllByRole('listitem')[2]?.textContent).toContain('Turno')
+  fireEvent.click(screen.getByRole('button', { name: 'Refazer' }))
+  expect(screen.getAllByRole('listitem')[1]?.textContent).toContain('Turno')
+  const title = screen.getByLabelText('Título do formulário')
+  fireEvent.keyDown(title, { key: 'z', ctrlKey: true })
+  expect(screen.getAllByRole('listitem')[1]?.textContent).toContain('Turno')
+})
