@@ -2,6 +2,7 @@ import { closestCenter, pointerWithin, DndContext, KeyboardSensor, PointerSensor
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { InsertionPoint, PaletteItem, SortableField } from './editor/DragControls'
 import { insertFromDrag } from './editor/drag'
+import { Preview } from './preview/Preview'
 import { historyReducer, initialHistory } from './editor/history'
 import { Inspector } from './editor/Inspector'
 import { useEffect, useReducer, useRef, useState } from 'react'
@@ -34,6 +35,7 @@ export function App() {
   const [selected, setSelected] = useState<string | null>(null)
   const [replacement, setReplacement] = useState<'blank' | 'example' | null>(null)
   const [announcement, setAnnouncement] = useState('')
+  const [showPreview, setShowPreview] = useState(false)
   const [mobilePanel, setMobilePanel] = useState<'fields' | 'properties' | null>(null)
   const trigger = useRef<HTMLButtonElement | null>(null)
   const dialog = useRef<HTMLDialogElement | null>(null)
@@ -95,6 +97,7 @@ export function App() {
       <header className="flex flex-wrap items-center gap-3 border-b border-slate-200 px-4 py-3">
         <span className="rounded-lg bg-indigo-600 p-2 text-white"><ClipboardList size={20} aria-hidden="true" /></span>
         <span className="mr-auto text-lg font-bold">FormCanvas</span>
+        <button onClick={() => setShowPreview(value => !value)} aria-pressed={showPreview} className="rounded bg-indigo-700 px-3 py-2 text-white">{showPreview ? 'Voltar ao editor' : 'Prévia'}</button>
         <button disabled={!history.past.length} onClick={() => travel('undo')} className="rounded border px-3 py-2 disabled:opacity-40">Desfazer</button>
         <button disabled={!history.future.length} onClick={() => travel('redo')} className="rounded border px-3 py-2 disabled:opacity-40">Refazer</button>
         <button className="rounded border border-slate-400 px-3 py-2 focus-visible:outline-2 focus-visible:outline-indigo-700" onClick={event => { trigger.current = event.currentTarget; setReplacement('blank') }}>Novo em branco</button>
@@ -117,7 +120,8 @@ export function App() {
           <h2 id="palette-heading" tabIndex={-1} className="flex items-center gap-2 font-semibold"><LayoutGrid size={18} aria-hidden="true" /> Campos</h2>
           <div className="mt-3 grid gap-2">{fieldCatalog.map(item => <PaletteItem key={item.type} type={item.type} label={item.label} onAdd={() => add(item.type)} />)}</div>
         </aside>
-        <main className="workspace bg-slate-100 p-4 sm:p-8 xl:p-12">
+        <main className={`workspace min-w-0 bg-slate-100 p-4 sm:p-8 xl:p-12 ${showPreview ? 'xl:grid xl:grid-cols-2 xl:items-start xl:gap-4' : ''}`}>
+          <div className={showPreview ? 'hidden xl:block' : 'block'}>
           <article className="mx-auto max-w-3xl rounded-xl border border-slate-200 border-t-4 border-t-indigo-600 bg-white p-5 shadow-sm sm:p-8">
             <h1 className="text-2xl font-bold">{form.title}</h1>
             <InsertionPoint index={0} empty={form.fields.length === 0} />
@@ -133,6 +137,8 @@ export function App() {
             </SortableField>)}</ol></SortableContext>}
             {form.fields.length > 0 && <InsertionPoint index={form.fields.length} />}
           </article>
+          </div>
+          <div className={showPreview ? 'block' : 'hidden'}><Preview form={form} /></div>
         </main>
         <aside id="properties-panel" aria-label="Propriedades" className={`${mobilePanel === 'properties' ? 'block' : 'hidden'} border-t border-slate-200 p-5 md:col-span-2 md:block xl:col-auto xl:border-t-0 xl:border-l`}><h2 className="flex items-center gap-2 font-semibold"><SlidersHorizontal size={18} aria-hidden="true" /> Propriedades</h2><div className="mt-3"><Inspector form={form} field={field} onChange={setForm} /></div></aside>
       </div></DndContext>

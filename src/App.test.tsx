@@ -69,3 +69,14 @@ it('switches the compact editor panels', () => {
   expect(fields.getAttribute('aria-expanded')).toBe('false')
   expect(properties.getAttribute('aria-expanded')).toBe('true')
 })
+
+it('keeps preview answers when switching back and forth', () => {
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Prévia' }))
+  const preview = screen.getByRole('region', { name: 'Prévia do formulário' })
+  const name = within(preview).getByLabelText('Nome *') as HTMLInputElement
+  fireEvent.change(name, { target: { value: 'Ana' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Voltar ao editor' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Prévia' }))
+  expect((within(preview).getByLabelText('Nome *') as HTMLInputElement).value).toBe('Ana')
+})
