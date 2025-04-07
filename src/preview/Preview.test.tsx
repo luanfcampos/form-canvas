@@ -33,3 +33,19 @@ it('revalidates when a rule changes without losing the answer', async () => {
   await waitFor(() => expect(screen.getByText('Informe pelo menos 3 caracteres.')).toBeDefined())
   expect((screen.getByLabelText('Nome *') as HTMLInputElement).value).toBe('Lu')
 })
+
+it('validates locally, shows a summary and clears answers without changing the form', async () => {
+  let n = 0
+  const form = exampleForm(() => `id-${++n}`)
+  render(<Preview form={form} />)
+  fireEvent.click(screen.getByRole('button', { name: 'Testar envio' }))
+  await waitFor(() => expect(screen.getByText('Revise os campos abaixo.')).toBeDefined())
+  expect(screen.getByRole('link', { name: 'Nome' })).toBeDefined()
+  fireEvent.change(screen.getByLabelText('Nome *'), { target: { value: 'Ana' } })
+  fireEvent.change(screen.getByLabelText('E-mail *'), { target: { value: 'ana@example.com' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Testar envio' }))
+  await waitFor(() => expect(screen.getByText('Teste concluído. Nenhuma resposta foi enviada.')).toBeDefined())
+  fireEvent.click(screen.getByRole('button', { name: 'Limpar respostas' }))
+  expect((screen.getByLabelText('Nome *') as HTMLInputElement).value).toBe('')
+  expect(form.fields).toHaveLength(3)
+})
