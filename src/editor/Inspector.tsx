@@ -9,7 +9,7 @@ export function Inspector({ form, field, onChange }: Props) {
   useEffect(() => { setDraft(field) }, [field])
   function save(next: Field) {
     setDraft(next)
-    const options = 'options' in next ? next.options.map(item => item.label.trim().toLocaleLowerCase('pt-BR')) : []
+    const options = 'options' in next ? next.options.map(item => item.label.trim().replace(/\s+/g, ' ').toLocaleLowerCase('pt-BR')) : []
     const invalidOptions = ('options' in next && options.length === 0) || options.some(value => !value) || new Set(options).size !== options.length
     const bounds = 'minLength' in next ? [next.minLength, next.maxLength] : 'min' in next ? [next.min, next.max] : 'minSelections' in next ? [next.minSelections, next.maxSelections] : [null, null]
     const invalidCount = 'minSelections' in next && ((next.minSelections != null && (next.minSelections < 0 || next.minSelections > options.length || !Number.isInteger(next.minSelections))) || (next.maxSelections != null && (next.maxSelections < 0 || next.maxSelections > options.length || !Number.isInteger(next.maxSelections))))
@@ -19,7 +19,7 @@ export function Inspector({ form, field, onChange }: Props) {
   }
   const update = (patch: Partial<Field>) => { if (draft) save({ ...draft, ...patch } as Field) }
   const options = draft && 'options' in draft ? draft.options : []
-  const normalized = options.map(item => item.label.trim().toLocaleLowerCase('pt-BR'))
+  const normalized = options.map(item => item.label.trim().replace(/\s+/g, ' ').toLocaleLowerCase('pt-BR'))
   const invalidOptions = !!draft && 'options' in draft && (normalized.length === 0 || normalized.some(value => !value) || new Set(normalized).size !== normalized.length)
   const invalidRange = draft && 'minLength' in draft && [draft.minLength, draft.maxLength].some(value => value != null && (value < 0 || !Number.isInteger(value)))
   const invalidSelections = draft?.type === 'multipleChoice' && [draft.minSelections, draft.maxSelections].some(value => value != null && (value < 0 || !Number.isInteger(value) || value > draft.options.length))

@@ -2,6 +2,7 @@ import { closestCenter, pointerWithin, DndContext, KeyboardSensor, PointerSensor
 import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { InsertionPoint, PaletteItem, SortableField } from './editor/DragControls'
 import { insertFromDrag } from './editor/drag'
+import { readInitialDraft, useDraft } from './storage/useDraft'
 import { Preview } from './preview/Preview'
 import { historyReducer, initialHistory } from './editor/history'
 import { Inspector } from './editor/Inspector'
@@ -10,8 +11,10 @@ import { ClipboardList, LayoutGrid, SlidersHorizontal } from 'lucide-react'
 import { createField, createForm, duplicateField, exampleForm, fieldCatalog, insertField, moveField, removeField, type FieldType, type FormDefinition, createId } from './model/form'
 
 export function App() {
-  const [history, dispatch] = useReducer(historyReducer, undefined, () => initialHistory(exampleForm()))
+  const [initial] = useState(readInitialDraft)
+  const [history, dispatch] = useReducer(historyReducer, initial, draft => initialHistory(draft.status === 'ready' ? draft.form : exampleForm()))
   const form = history.present
+  const draft = useDraft(form, initial)
   const group = useRef<number | null>(null)
   const groupCounter = useRef(0)
   function setForm(value: FormDefinition | ((current: FormDefinition) => FormDefinition)) {
@@ -96,7 +99,9 @@ export function App() {
     }} onBlurCapture={event => { if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) endGroup() }}>
       <header className="flex flex-wrap items-center gap-3 border-b border-slate-200 px-4 py-3">
         <span className="rounded-lg bg-indigo-600 p-2 text-white"><ClipboardList size={20} aria-hidden="true" /></span>
-        <span className="mr-auto text-lg font-bold">FormCanvas</span>
+        <span className="text-lg font-bold">FormCanvas</span>
+        <span role="status" className="mr-auto text-sm text-slate-600">{draft.status === 'saving' ? 'Salvando' : draft.status === 'saved' ? 'Salvo neste navegador' : 'Não foi possível salvar neste navegador'}</span>
+        {draft.blocked && <button onClick={() => { if (window.confirm('O rascunho anterior não pôde ser lido. Substituí-lo pelo formulário atual?')) draft.allowReplacement() }} className="rounded border px-3 py-2">Substituir rascunho ilegível</button>}
         <button onClick={() => setShowPreview(value => !value)} aria-pressed={showPreview} className="rounded bg-indigo-700 px-3 py-2 text-white">{showPreview ? 'Voltar ao editor' : 'Prévia'}</button>
         <button disabled={!history.past.length} onClick={() => travel('undo')} className="rounded border px-3 py-2 disabled:opacity-40">Desfazer</button>
         <button disabled={!history.future.length} onClick={() => travel('redo')} className="rounded border px-3 py-2 disabled:opacity-40">Refazer</button>

@@ -1,7 +1,8 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it } from 'vitest'
 import { App } from './App'
 
+beforeEach(() => localStorage.clear())
 afterEach(cleanup)
 
 it('adds, moves, duplicates and removes fields and confirms replacement', () => {
