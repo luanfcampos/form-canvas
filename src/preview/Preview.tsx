@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { Controller, useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import type { FormDefinition } from '../model/form'
@@ -7,7 +7,30 @@ import { responseSchema } from './validation'
 type Answers = Record<string, unknown>
 export function Preview({ form }: { form: FormDefinition }) {
   const schema = useMemo(() => responseSchema(form), [form])
-  const { register, control, formState: { errors } } = useForm<Answers>({ resolver: zodResolver(schema), shouldUnregister: false })
+  const { register, control, getValues, setValue, unregister, trigger, clearErrors, formState: { errors } } = useForm<Answers>({ resolver: zodResolver(schema), shouldUnregister: false })
+  const previousFields = useRef(form.fields)
+  useEffect(() => {
+    const previous = previousFields.current
+    const currentIds = new Set(form.fields.map(field => field.id))
+    for (const old of previous) if (!currentIds.has(old.id)) { unregister(old.id); clearErrors(old.id) }
+    for (const field of form.fields) {
+      const old = previous.find(item => item.id === field.id)
+      if (!old) continue
+      const value = getValues(field.id)
+      if ('options' in field) {
+        const ids = new Set(field.options.map(option => option.id))
+        if (Array.isArray(value)) {
+          const retained = value.filter(item => typeof item === 'string' && ids.has(item))
+          if (retained.length !== value.length) setValue(field.id, retained)
+        } else if (typeof value === 'string' && value && !ids.has(value)) setValue(field.id, '')
+      }
+      const rules = (item: typeof field) => {
+        return JSON.stringify(item, (key, value: unknown) => ['label', 'description', 'placeholder'].includes(key) ? undefined : value)
+      }
+      if (rules(old) !== rules(field)) void trigger(field.id)
+    }
+    previousFields.current = form.fields
+  }, [form.fields, getValues, setValue, unregister, trigger, clearErrors])
   return <section aria-label="Prévia do formulário" className="mx-auto max-w-3xl rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
     <p className="text-sm font-semibold text-indigo-700">Prévia</p>
     <h2 className="mt-2 text-2xl font-bold">{form.title}</h2>
