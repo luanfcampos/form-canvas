@@ -4,12 +4,13 @@ import { InsertionPoint, PaletteItem, SortableField } from './editor/DragControl
 import { insertFromDrag } from './editor/drag'
 import { readInitialDraft, useDraft } from './storage/useDraft'
 import { maxFileSize, parseForm, serializeForm } from './files/portability'
-import { Preview } from './preview/Preview'
 import { historyReducer, initialHistory } from './editor/history'
 import { Inspector } from './editor/Inspector'
-import { useEffect, useReducer, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useReducer, useRef, useState } from 'react'
 import { ClipboardList, LayoutGrid, SlidersHorizontal } from 'lucide-react'
 import { createField, createForm, duplicateField, exampleForm, fieldCatalog, insertField, moveField, removeField, type FieldType, type FormDefinition, createId } from './model/form'
+
+const Preview = lazy(() => import('./preview/Preview').then(module => ({ default: module.Preview })))
 
 export function App() {
   const [initial] = useState(readInitialDraft)
@@ -44,6 +45,7 @@ export function App() {
   const [invalidDraft, setInvalidDraft] = useState(false)
   const fileInput = useRef<HTMLInputElement | null>(null)
   const [showPreview, setShowPreview] = useState(false)
+  const [previewOpened, setPreviewOpened] = useState(false)
   const [mobilePanel, setMobilePanel] = useState<'fields' | 'properties' | null>(null)
   const trigger = useRef<HTMLButtonElement | null>(null)
   const dialog = useRef<HTMLDialogElement | null>(null)
@@ -126,12 +128,12 @@ export function App() {
       <header className="flex flex-wrap items-center gap-3 border-b border-slate-200 px-4 py-3">
         <span className="rounded-lg bg-indigo-600 p-2 text-white"><ClipboardList size={20} aria-hidden="true" /></span>
         <span className="text-lg font-bold">FormCanvas</span>
-        <span role="status" className="mr-auto text-sm text-slate-600">{draft.status === 'saving' ? 'Salvando' : draft.status === 'saved' ? 'Salvo neste navegador' : 'Não foi possível salvar neste navegador'}</span>
+        <span role="status" className="mr-auto w-48 max-w-full shrink-0 text-sm text-slate-600">{draft.status === 'saving' ? 'Salvando' : draft.status === 'saved' ? 'Salvo neste navegador' : 'Não foi possível salvar neste navegador'}</span>
         {draft.blocked && <button onClick={() => { if (window.confirm('O rascunho anterior não pôde ser lido. Substituí-lo pelo formulário atual?')) draft.allowReplacement() }} className="rounded border px-3 py-2">Substituir rascunho ilegível</button>}
         <input ref={fileInput} type="file" accept="application/json,.json" className="hidden" onChange={event => { void importFile(event.target.files?.[0]); event.target.value = '' }} />
         <button onClick={event => { trigger.current = event.currentTarget; fileInput.current?.click() }} className="rounded border px-3 py-2">Importar JSON</button>
         <button onClick={exportFile} disabled={invalidDraft} className="rounded border px-3 py-2 disabled:opacity-40">Exportar JSON</button>
-        <button onClick={() => setShowPreview(value => !value)} aria-pressed={showPreview} className="rounded bg-indigo-700 px-3 py-2 text-white">{showPreview ? 'Voltar ao editor' : 'Prévia'}</button>
+        <button onClick={() => { setPreviewOpened(true); setShowPreview(value => !value) }} aria-pressed={showPreview} className="rounded bg-indigo-700 px-3 py-2 text-white">{showPreview ? 'Voltar ao editor' : 'Prévia'}</button>
         <button disabled={!history.past.length} onClick={() => travel('undo')} className="rounded border px-3 py-2 disabled:opacity-40">Desfazer</button>
         <button disabled={!history.future.length} onClick={() => travel('redo')} className="rounded border px-3 py-2 disabled:opacity-40">Refazer</button>
         <button className="rounded border border-slate-400 px-3 py-2 focus-visible:outline-2 focus-visible:outline-indigo-700" onClick={event => { trigger.current = event.currentTarget; setReplacement('blank') }}>Novo em branco</button>
@@ -173,7 +175,7 @@ export function App() {
             {form.fields.length > 0 && <InsertionPoint index={form.fields.length} />}
           </article>
           </div>
-          <div className={showPreview ? 'block' : 'hidden'}><Preview form={form} definitionInvalid={invalidDraft || !serializeForm(form)} /></div>
+          <div className={showPreview ? 'block' : 'hidden'}>{previewOpened && <Suspense fallback={<p>Carregando prévia...</p>}><Preview form={form} definitionInvalid={invalidDraft || !serializeForm(form)} /></Suspense>}</div>
         </main>
         <aside id="properties-panel" aria-label="Propriedades" className={`${mobilePanel === 'properties' ? 'block' : 'hidden'} border-t border-slate-200 p-5 md:col-span-2 md:block xl:col-auto xl:border-t-0 xl:border-l`}><h2 className="flex items-center gap-2 font-semibold"><SlidersHorizontal size={18} aria-hidden="true" /> Propriedades</h2><div className="mt-3"><Inspector form={form} field={field} onChange={setForm} onValidityChange={setInvalidDraft} /></div></aside>
       </div></DndContext>

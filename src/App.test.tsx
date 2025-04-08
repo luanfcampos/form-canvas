@@ -71,10 +71,10 @@ it('switches the compact editor panels', () => {
   expect(properties.getAttribute('aria-expanded')).toBe('true')
 })
 
-it('keeps preview answers when switching back and forth', () => {
+it('keeps preview answers when switching back and forth', async () => {
   render(<App />)
   fireEvent.click(screen.getByRole('button', { name: 'Prévia' }))
-  const preview = screen.getByRole('region', { name: 'Prévia do formulário' })
+  const preview = await screen.findByRole('region', { name: 'Prévia do formulário' })
   const name = within(preview).getByLabelText('Nome *') as HTMLInputElement
   fireEvent.change(name, { target: { value: 'Ana' } })
   fireEvent.click(screen.getByRole('button', { name: 'Voltar ao editor' }))
@@ -82,11 +82,11 @@ it('keeps preview answers when switching back and forth', () => {
   expect((within(preview).getByLabelText('Nome *') as HTMLInputElement).value).toBe('Ana')
 })
 
-it('blocks export and test submission while field configuration is invalid', () => {
+it('blocks export and test submission while field configuration is invalid', async () => {
   render(<App />)
   fireEvent.click(screen.getByRole('button', { name: 'Nome' }))
   fireEvent.change(screen.getByLabelText('Rótulo'), { target: { value: '' } })
   expect((screen.getByRole('button', { name: 'Exportar JSON' }) as HTMLButtonElement).disabled).toBe(true)
   fireEvent.click(screen.getByRole('button', { name: 'Prévia' }))
-  expect((screen.getByRole('button', { name: 'Testar envio' }) as HTMLButtonElement).disabled).toBe(true)
+  expect((await screen.findByRole('button', { name: 'Testar envio' }) as HTMLButtonElement).disabled).toBe(true)
 })
