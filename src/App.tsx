@@ -3,6 +3,7 @@ import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrate
 import { InsertionPoint, PaletteItem, SortableField } from './editor/DragControls'
 import { insertFromDrag } from './editor/drag'
 import { readInitialDraft, useDraft } from './storage/useDraft'
+import { maxFileSize, parseForm, serializeForm } from './files/portability'
 import { Preview } from './preview/Preview'
 import { historyReducer, initialHistory } from './editor/history'
 import { Inspector } from './editor/Inspector'
@@ -36,8 +37,12 @@ export function App() {
     return () => window.removeEventListener('keydown', handleKey)
   })
   const [selected, setSelected] = useState<string | null>(null)
-  const [replacement, setReplacement] = useState<'blank' | 'example' | null>(null)
+  const [replacement, setReplacement] = useState<'blank' | 'example' | 'import' | null>(null)
   const [announcement, setAnnouncement] = useState('')
+  const [pendingImport, setPendingImport] = useState<FormDefinition | null>(null)
+  const [fileError, setFileError] = useState('')
+  const [invalidDraft, setInvalidDraft] = useState(false)
+  const fileInput = useRef<HTMLInputElement | null>(null)
   const [showPreview, setShowPreview] = useState(false)
   const [mobilePanel, setMobilePanel] = useState<'fields' | 'properties' | null>(null)
   const trigger = useRef<HTMLButtonElement | null>(null)
@@ -88,10 +93,31 @@ export function App() {
     requestAnimationFrame(() => document.getElementById(next ? `field-${next.id}` : 'palette-heading')?.focus())
   }
   function replace() {
-    setForm(replacement === 'blank' ? createForm() : exampleForm())
+    setForm(replacement === 'blank' ? createForm() : replacement === 'import' && pendingImport ? pendingImport : exampleForm())
+    setPendingImport(null)
     setSelected(null)
     setReplacement(null)
     requestAnimationFrame(() => trigger.current?.focus())
+  }
+  async function importFile(file: File | undefined) {
+    setFileError('')
+    if (!file) return
+    if (file.size > maxFileSize) { setFileError('O arquivo deve ter no máximo 1 MiB.'); return }
+    try {
+      const parsed = parseForm(await file.text())
+      if (!parsed) { setFileError('Arquivo inválido ou incompatível.'); return }
+      setPendingImport(parsed)
+      setReplacement('import')
+    } catch { setFileError('Não foi possível ler o arquivo.') }
+  }
+  function exportFile() {
+    const json = invalidDraft ? null : serializeForm(form)
+    if (!json) { setFileError('Corrija as configurações antes de exportar.'); return }
+    setFileError('')
+    const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }))
+    const link = document.createElement('a')
+    link.href = url; link.download = 'formcanvas.json'; link.click()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
   return (
     <div className="flex min-h-dvh flex-col bg-white text-slate-900" onFocusCapture={event => {
@@ -102,12 +128,16 @@ export function App() {
         <span className="text-lg font-bold">FormCanvas</span>
         <span role="status" className="mr-auto text-sm text-slate-600">{draft.status === 'saving' ? 'Salvando' : draft.status === 'saved' ? 'Salvo neste navegador' : 'Não foi possível salvar neste navegador'}</span>
         {draft.blocked && <button onClick={() => { if (window.confirm('O rascunho anterior não pôde ser lido. Substituí-lo pelo formulário atual?')) draft.allowReplacement() }} className="rounded border px-3 py-2">Substituir rascunho ilegível</button>}
+        <input ref={fileInput} type="file" accept="application/json,.json" className="hidden" onChange={event => { void importFile(event.target.files?.[0]); event.target.value = '' }} />
+        <button onClick={event => { trigger.current = event.currentTarget; fileInput.current?.click() }} className="rounded border px-3 py-2">Importar JSON</button>
+        <button onClick={exportFile} disabled={invalidDraft} className="rounded border px-3 py-2 disabled:opacity-40">Exportar JSON</button>
         <button onClick={() => setShowPreview(value => !value)} aria-pressed={showPreview} className="rounded bg-indigo-700 px-3 py-2 text-white">{showPreview ? 'Voltar ao editor' : 'Prévia'}</button>
         <button disabled={!history.past.length} onClick={() => travel('undo')} className="rounded border px-3 py-2 disabled:opacity-40">Desfazer</button>
         <button disabled={!history.future.length} onClick={() => travel('redo')} className="rounded border px-3 py-2 disabled:opacity-40">Refazer</button>
         <button className="rounded border border-slate-400 px-3 py-2 focus-visible:outline-2 focus-visible:outline-indigo-700" onClick={event => { trigger.current = event.currentTarget; setReplacement('blank') }}>Novo em branco</button>
         <button className="rounded border border-slate-400 px-3 py-2 focus-visible:outline-2 focus-visible:outline-indigo-700" onClick={event => { trigger.current = event.currentTarget; setReplacement('example') }}>Carregar exemplo</button>
       </header>
+      {fileError && <p role="alert" className="px-4 py-2 text-red-700">{fileError}</p>}
       <nav aria-label="Painéis do editor" className="flex flex-wrap gap-2 border-b border-slate-200 p-3 md:hidden">
         <button aria-expanded={mobilePanel === 'fields'} aria-controls="field-panel" onClick={() => setMobilePanel(current => current === 'fields' ? null : 'fields')} className="rounded border px-3 py-2">Campos</button>
         <button aria-expanded={mobilePanel === 'properties'} aria-controls="properties-panel" onClick={() => setMobilePanel(current => current === 'properties' ? null : 'properties')} className="rounded border px-3 py-2">Propriedades</button>
@@ -143,9 +173,9 @@ export function App() {
             {form.fields.length > 0 && <InsertionPoint index={form.fields.length} />}
           </article>
           </div>
-          <div className={showPreview ? 'block' : 'hidden'}><Preview form={form} /></div>
+          <div className={showPreview ? 'block' : 'hidden'}><Preview form={form} definitionInvalid={invalidDraft || !serializeForm(form)} /></div>
         </main>
-        <aside id="properties-panel" aria-label="Propriedades" className={`${mobilePanel === 'properties' ? 'block' : 'hidden'} border-t border-slate-200 p-5 md:col-span-2 md:block xl:col-auto xl:border-t-0 xl:border-l`}><h2 className="flex items-center gap-2 font-semibold"><SlidersHorizontal size={18} aria-hidden="true" /> Propriedades</h2><div className="mt-3"><Inspector form={form} field={field} onChange={setForm} /></div></aside>
+        <aside id="properties-panel" aria-label="Propriedades" className={`${mobilePanel === 'properties' ? 'block' : 'hidden'} border-t border-slate-200 p-5 md:col-span-2 md:block xl:col-auto xl:border-t-0 xl:border-l`}><h2 className="flex items-center gap-2 font-semibold"><SlidersHorizontal size={18} aria-hidden="true" /> Propriedades</h2><div className="mt-3"><Inspector form={form} field={field} onChange={setForm} onValidityChange={setInvalidDraft} /></div></aside>
       </div></DndContext>
       <div aria-live="polite" className="sr-only">{announcement}</div>
       {replacement && <dialog ref={dialog} aria-labelledby="confirm-title" onCancel={() => { setReplacement(null); requestAnimationFrame(() => trigger.current?.focus()) }} className="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl bg-white p-6 backdrop:bg-black/50"><h2 id="confirm-title" className="text-lg font-bold">Substituir formulário?</h2><p className="mt-2">O formulário atual será substituído.</p><div className="mt-4 flex gap-3"><button autoFocus className="rounded border px-3 py-2" onClick={() => { setReplacement(null); requestAnimationFrame(() => trigger.current?.focus()) }}>Cancelar</button><button className="rounded bg-indigo-700 px-3 py-2 text-white" onClick={replace}>Substituir</button></div></dialog>}

@@ -81,3 +81,12 @@ it('keeps preview answers when switching back and forth', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Prévia' }))
   expect((within(preview).getByLabelText('Nome *') as HTMLInputElement).value).toBe('Ana')
 })
+
+it('blocks export and test submission while field configuration is invalid', () => {
+  render(<App />)
+  fireEvent.click(screen.getByRole('button', { name: 'Nome' }))
+  fireEvent.change(screen.getByLabelText('Rótulo'), { target: { value: '' } })
+  expect((screen.getByRole('button', { name: 'Exportar JSON' }) as HTMLButtonElement).disabled).toBe(true)
+  fireEvent.click(screen.getByRole('button', { name: 'Prévia' }))
+  expect((screen.getByRole('button', { name: 'Testar envio' }) as HTMLButtonElement).disabled).toBe(true)
+})

@@ -5,7 +5,7 @@ import type { FormDefinition } from '../model/form'
 import { responseSchema } from './validation'
 
 type Answers = Record<string, unknown>
-export function Preview({ form }: { form: FormDefinition }) {
+export function Preview({ form, definitionInvalid = false }: { form: FormDefinition; definitionInvalid?: boolean }) {
   const schema = useMemo(() => responseSchema(form), [form])
   const [success, setSuccess] = useState(false)
   const [submitted, setSubmitted] = useState(false)
@@ -38,7 +38,7 @@ export function Preview({ form }: { form: FormDefinition }) {
     <h2 className="mt-2 text-2xl font-bold">{form.title}</h2>
     {form.description && <p className="mt-2">{form.description}</p>}
     <p className="mt-3 text-sm text-slate-600">Use apenas dados fictícios nesta prévia.</p>
-    <form className="mt-6 grid gap-5" noValidate onChangeCapture={() => setSuccess(false)} onSubmit={event => { if (form.fields.length === 0) { event.preventDefault(); return } void handleSubmit(() => { setSubmitted(true); setSuccess(true) }, invalid => {
+    <form className="mt-6 grid gap-5" noValidate onChangeCapture={() => setSuccess(false)} onSubmit={event => { if (form.fields.length === 0 || definitionInvalid) { event.preventDefault(); return } void handleSubmit(() => { setSubmitted(true); setSuccess(true) }, invalid => {
       setSubmitted(true)
       setSuccess(false)
       requestAnimationFrame(() => {
@@ -68,7 +68,7 @@ export function Preview({ form }: { form: FormDefinition }) {
     })}
     {form.fields.length === 0 && <p>Adicione ao menos um campo para testar o envio.</p>}
     {success && <p role="status" className="text-green-800">Teste concluído. Nenhuma resposta foi enviada.</p>}
-    <div className="flex flex-wrap gap-3"><button type="submit" disabled={form.fields.length === 0} className="rounded bg-indigo-700 px-4 py-2 text-white disabled:opacity-40">Testar envio</button><button type="button" className="rounded border px-4 py-2" onClick={() => { reset(Object.fromEntries(form.fields.map(field => [field.id, field.type === 'multipleChoice' ? [] : field.type === 'consent' ? false : '']))); setSubmitted(false); setSuccess(false) }}>Limpar respostas</button></div>
+    <div className="flex flex-wrap gap-3"><button type="submit" disabled={form.fields.length === 0 || definitionInvalid} className="rounded bg-indigo-700 px-4 py-2 text-white disabled:opacity-40">Testar envio</button><button type="button" className="rounded border px-4 py-2" onClick={() => { reset(Object.fromEntries(form.fields.map(field => [field.id, field.type === 'multipleChoice' ? [] : field.type === 'consent' ? false : '']))); setSubmitted(false); setSuccess(false) }}>Limpar respostas</button></div>
     </form>
   </section>
 }

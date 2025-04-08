@@ -2,11 +2,11 @@ import { useEffect, useState } from 'react'
 import type { Field, FormDefinition } from '../model/form'
 import { createId } from '../model/form'
 
-interface Props { form: FormDefinition; field: Field | undefined; onChange: (form: FormDefinition) => void }
+interface Props { form: FormDefinition; field: Field | undefined; onChange: (form: FormDefinition) => void; onValidityChange: (invalid: boolean) => void }
 const input = 'mt-1 w-full rounded border border-slate-400 px-2 py-1'
-export function Inspector({ form, field, onChange }: Props) {
+export function Inspector({ form, field, onChange, onValidityChange }: Props) {
   const [draft, setDraft] = useState<Field | undefined>(field)
-  useEffect(() => { setDraft(field) }, [field])
+  useEffect(() => { setDraft(field); onValidityChange(false) }, [field, onValidityChange])
   function save(next: Field) {
     setDraft(next)
     const options = 'options' in next ? next.options.map(item => item.label.trim().replace(/\s+/g, ' ').toLocaleLowerCase('pt-BR')) : []
@@ -14,7 +14,9 @@ export function Inspector({ form, field, onChange }: Props) {
     const bounds = 'minLength' in next ? [next.minLength, next.maxLength] : 'min' in next ? [next.min, next.max] : 'minSelections' in next ? [next.minSelections, next.maxSelections] : [null, null]
     const invalidCount = 'minSelections' in next && ((next.minSelections != null && (next.minSelections < 0 || next.minSelections > options.length || !Number.isInteger(next.minSelections))) || (next.maxSelections != null && (next.maxSelections < 0 || next.maxSelections > options.length || !Number.isInteger(next.maxSelections))))
     const invalidLength = 'minLength' in next && [next.minLength, next.maxLength].some(value => value != null && (value < 0 || !Number.isInteger(value)))
-    if (!next.label.trim() || invalidOptions || invalidCount || invalidLength || (bounds[0] != null && bounds[1] != null && bounds[0] > bounds[1])) return
+    const invalid = !next.label.trim() || invalidOptions || invalidCount || invalidLength || (bounds[0] != null && bounds[1] != null && bounds[0] > bounds[1])
+    onValidityChange(invalid)
+    if (invalid) return
     onChange({ ...form, fields: form.fields.map(item => item.id === next.id ? next : item) })
   }
   const update = (patch: Partial<Field>) => { if (draft) save({ ...draft, ...patch } as Field) }

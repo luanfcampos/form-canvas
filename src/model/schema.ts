@@ -1,7 +1,9 @@
 import { z } from 'zod'
 import type { FormDefinition } from './form'
+import { validDate } from './date'
 
 const identifier = z.string().min(1).max(100).regex(/^[A-Za-z0-9_-]+$/).refine(value => !['__proto__', 'prototype', 'constructor'].includes(value))
+const calendarDate = z.string().refine(validDate).nullable()
 const label = z.string().max(500).refine(value => value.trim().length > 0)
 const base = { id: identifier, label, description: z.string().max(2000), required: z.boolean() }
 const textBounds = { placeholder: z.string().max(500), minLength: z.number().int().nonnegative().nullable(), maxLength: z.number().int().nonnegative().nullable() }
@@ -12,7 +14,7 @@ const field = z.union([
   z.object({ ...base, type: z.literal('email'), placeholder: z.string().max(500) }).strict(),
   z.object({ ...base, type: z.literal('url'), placeholder: z.string().max(500) }).strict(),
   z.object({ ...base, type: z.literal('number'), placeholder: z.string().max(500), min: z.number().finite().nullable(), max: z.number().finite().nullable() }).strict(),
-  z.object({ ...base, type: z.literal('date'), min: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(), max: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable() }).strict(),
+  z.object({ ...base, type: z.literal('date'), min: calendarDate, max: calendarDate }).strict(),
   z.object({ ...base, type: z.literal('select'), options }).strict(),
   z.object({ ...base, type: z.literal('singleChoice'), options }).strict(),
   z.object({ ...base, type: z.literal('multipleChoice'), options, minSelections: z.number().int().nonnegative().nullable(), maxSelections: z.number().int().nonnegative().nullable() }).strict(),
