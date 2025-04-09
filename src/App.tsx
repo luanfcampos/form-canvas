@@ -76,6 +76,7 @@ export function App() {
   const field = form.fields.find(item => item.id === selected)
 
   function add(type: FieldType) {
+    if (form.fields.length >= 100) return
     const next = createField(type)
     setForm(current => insertField(current, next, current.fields.length))
     setSelected(next.id)
@@ -92,7 +93,7 @@ export function App() {
     setForm(current => removeField(current, id))
     setSelected(next?.id ?? null)
     setAnnouncement('Campo removido.')
-    requestAnimationFrame(() => document.getElementById(next ? `field-${next.id}` : 'palette-heading')?.focus())
+    requestAnimationFrame(() => document.getElementById(next ? `field-${next.id}` : 'editor-title')?.focus())
   }
   function replace() {
     setForm(replacement === 'blank' ? createForm() : replacement === 'import' && pendingImport ? pendingImport : exampleForm())
@@ -155,20 +156,21 @@ export function App() {
       }}><div className="grid flex-1 grid-cols-1 wrap-anywhere md:grid-cols-[12rem_minmax(0,1fr)] xl:grid-cols-[16rem_minmax(0,1fr)_18rem]">
         <aside id="field-panel" aria-label="Campos" className={`${mobilePanel === 'fields' ? 'block' : 'hidden'} border-b border-slate-200 p-5 md:block md:border-r md:border-b-0`}>
           <h2 id="palette-heading" tabIndex={-1} className="flex items-center gap-2 font-semibold"><LayoutGrid size={18} aria-hidden="true" /> Campos</h2>
-          <div className="mt-3 grid gap-2">{fieldCatalog.map(item => <PaletteItem key={item.type} type={item.type} label={item.label} onAdd={() => add(item.type)} />)}</div>
+          {form.fields.length >= 100 && <p className="mt-2 text-sm">Limite de 100 campos atingido.</p>}
+          <div className="mt-3 grid gap-2">{fieldCatalog.map(item => <PaletteItem key={item.type} type={item.type} label={item.label} disabled={form.fields.length >= 100} onAdd={() => add(item.type)} />)}</div>
         </aside>
         <main className={`workspace min-w-0 bg-slate-100 p-4 sm:p-8 xl:p-12 ${showPreview ? 'xl:grid xl:grid-cols-2 xl:items-start xl:gap-4' : ''}`}>
           <div className={showPreview ? 'hidden xl:block' : 'block'}>
           <article className="mx-auto max-w-3xl rounded-xl border border-slate-200 border-t-4 border-t-indigo-600 bg-white p-5 shadow-sm sm:p-8">
-            <h1 className="text-2xl font-bold">{form.title}</h1>
+            <h1 id="editor-title" tabIndex={-1} className="text-2xl font-bold">{form.title}</h1>
             <InsertionPoint index={0} empty={form.fields.length === 0} />
             {form.fields.length === 0 ? <p className="mt-6 rounded-lg border border-dashed border-slate-300 p-8 text-center">Formulário vazio. Adicione um campo.</p> : <SortableContext items={form.fields.map(item => `field:${item.id}`)} strategy={verticalListSortingStrategy}><ol className="mt-6 grid gap-3">{form.fields.map((item, index) => <SortableField key={item.id} id={item.id} label={item.label} selected={selected === item.id}>
               {index > 0 && <InsertionPoint index={index} />}<button id={`field-${item.id}`} onClick={() => setSelected(item.id)} className="font-semibold focus-visible:outline-2 focus-visible:outline-indigo-700">{item.label}</button>
               <p className="text-sm text-slate-600">{fieldCatalog.find(entry => entry.type === item.type)?.label}</p>
               <div className="mt-3 flex flex-wrap gap-2 text-sm">
-                <button disabled={index === 0} onClick={() => move(item.id, index - 1)} aria-label={`Mover ${item.label} para cima`} className="rounded border px-2 py-1 disabled:opacity-40">Subir</button>
-                <button disabled={index === form.fields.length - 1} onClick={() => move(item.id, index + 1)} aria-label={`Mover ${item.label} para baixo`} className="rounded border px-2 py-1 disabled:opacity-40">Descer</button>
-                <button onClick={() => { const next = duplicateField(form, item.id); setForm(next); setSelected(next.fields[index + 1]?.id ?? null); setAnnouncement(`${item.label} duplicado.`) }} aria-label={`Duplicar ${item.label}`} className="rounded border px-2 py-1">Duplicar</button>
+                <button disabled={index === 0} onClick={event => { const button = event.currentTarget; move(item.id, index - 1); requestAnimationFrame(() => button.disabled ? document.getElementById(`sortable-${item.id}`)?.querySelector<HTMLButtonElement>('button')?.focus() : button.focus()) }} aria-label={`Mover ${item.label} para cima`} className="rounded border px-2 py-1 disabled:opacity-40">Subir</button>
+                <button disabled={index === form.fields.length - 1} onClick={event => { const button = event.currentTarget; move(item.id, index + 1); requestAnimationFrame(() => button.disabled ? document.getElementById(`sortable-${item.id}`)?.querySelector<HTMLButtonElement>('button')?.focus() : button.focus()) }} aria-label={`Mover ${item.label} para baixo`} className="rounded border px-2 py-1 disabled:opacity-40">Descer</button>
+                <button disabled={form.fields.length >= 100} onClick={() => { const next = duplicateField(form, item.id); setForm(next); setSelected(next.fields[index + 1]?.id ?? null); setAnnouncement(`${item.label} duplicado.`) }} aria-label={`Duplicar ${item.label}`} className="rounded border px-2 py-1 disabled:opacity-40">Duplicar</button>
                 <button onClick={() => remove(item.id)} aria-label={`Excluir ${item.label}`} className="rounded border px-2 py-1">Excluir</button>
               </div>
             </SortableField>)}</ol></SortableContext>}

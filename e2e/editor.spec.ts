@@ -118,3 +118,16 @@ test('completes the photography workshop scenario without storing answers', asyn
   await page.getByRole('button', { name: 'Substituir', exact: true }).click()
   await expect(page.locator('main li').filter({ has: page.getByRole('button', { name: 'Turno', exact: true }) })).toHaveCount(1)
 })
+
+test('keeps keyboard focus after moving a field and respects reduced motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  const move = page.getByRole('button', { name: 'Mover Turno para cima' })
+  await move.focus()
+  await page.keyboard.press('Enter')
+  await expect(move).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('button', { name: 'Arrastar Turno para reordenar' })).toBeFocused()
+  const duration = await page.getByRole('button', { name: 'Arrastar Turno para reordenar' }).evaluate(element => getComputedStyle(element).transitionDuration)
+  expect(duration).toBe('1e-05s')
+})

@@ -6,6 +6,7 @@ export function loadDraft(storage: Storage): DraftResult {
   try {
     const raw = storage.getItem(draftKey)
     if (raw === null) return { status: 'empty' }
+    if (new TextEncoder().encode(raw).byteLength > 1024 * 1024) return { status: 'error' }
     const result = formSchema.safeParse(JSON.parse(raw))
     return result.success ? { status: 'ready', form: result.data } : { status: 'error' }
   } catch { return { status: 'error' } }
@@ -13,7 +14,9 @@ export function loadDraft(storage: Storage): DraftResult {
 export function saveDraft(storage: Storage, form: FormDefinition): boolean {
   try {
     if (!formSchema.safeParse(form).success) return false
-    storage.setItem(draftKey, JSON.stringify(form))
+    const text = JSON.stringify(form)
+    if (new TextEncoder().encode(text).byteLength > 1024 * 1024) return false
+    storage.setItem(draftKey, text)
     return true
   } catch { return false }
 }

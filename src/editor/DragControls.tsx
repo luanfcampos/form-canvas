@@ -4,11 +4,11 @@ import { CSS } from '@dnd-kit/utilities'
 import type { ReactNode } from 'react'
 import type { FieldType } from '../model/form'
 
-export function PaletteItem({ type, label, onAdd }: { type: FieldType; label: string; onAdd: () => void }) {
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: `palette:${type}`, data: { type } })
+export function PaletteItem({ type, label, onAdd, disabled }: { type: FieldType; label: string; onAdd: () => void; disabled: boolean }) {
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: `palette:${type}`, data: { type }, disabled })
   return <div ref={setNodeRef} className={`flex gap-1 ${isDragging ? 'opacity-50' : ''}`}>
-    <button onClick={onAdd} className="min-w-0 flex-1 rounded border border-slate-300 px-3 py-2 text-left text-sm focus-visible:outline-2 focus-visible:outline-indigo-700">Adicionar {label}</button>
-    <button {...attributes} {...listeners} aria-label={`Arrastar ${label}`} className="touch-none rounded border border-slate-300 px-2 focus-visible:outline-2 focus-visible:outline-indigo-700">⋮⋮</button>
+    <button onClick={onAdd} disabled={disabled} className="min-w-0 flex-1 rounded border border-slate-300 px-3 py-2 text-left text-sm focus-visible:outline-2 focus-visible:outline-indigo-700">Adicionar {label}</button>
+    <button {...attributes} {...listeners} disabled={disabled} aria-label={`Arrastar ${label}`} className="touch-none rounded border border-slate-300 px-2 focus-visible:outline-2 focus-visible:outline-indigo-700">⋮⋮</button>
   </div>
 }
 

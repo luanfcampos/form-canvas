@@ -14,6 +14,7 @@ it('preserves corrupted and unsupported drafts and reports unavailable storage',
   const store = { getItem: vi.fn(() => raw), setItem: vi.fn() } as unknown as Storage
   expect(loadDraft(store)).toEqual({ status: 'error' })
   expect(store.setItem).not.toHaveBeenCalled()
+  expect(loadDraft({ getItem: () => 'x'.repeat(1024 * 1024 + 1) } as unknown as Storage)).toEqual({ status: 'error' })
   expect(draftKey).toBe('formcanvas:draft:v1')
   const failing = { getItem: () => { throw new Error() }, setItem: () => { throw new Error() } } as unknown as Storage
   expect(loadDraft(failing)).toEqual({ status: 'error' })
