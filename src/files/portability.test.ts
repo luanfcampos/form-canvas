@@ -27,3 +27,17 @@ it('rejects invalid calendar bounds and excessive field counts', () => {
   expect(parseForm(JSON.stringify({ ...form, fields: [field] }))).toBeNull()
   expect(parseForm(JSON.stringify({ ...form, fields: Array.from({ length: 101 }, (_, i) => ({ ...field, id: `id-${i}` })) }))).toBeNull()
 })
+
+it('exports accepted compact documents close to the file size limit', () => {
+  const form = exampleForm()
+  const fields = Array.from({ length: 100 }, (_, index) => ({
+    id: `field-${index}`, type: 'select', label: 'Seleção', description: '', required: false,
+    options: Array.from({ length: 50 }, (_, option) => ({ id: `option-${index}-${option}`, label: `${option}${'x'.repeat(160)}` })),
+  }))
+  const text = JSON.stringify({ ...form, fields })
+  expect(new TextEncoder().encode(text).byteLength).toBeLessThan(maxFileSize)
+  expect(new TextEncoder().encode(JSON.stringify({ ...form, fields }, null, 2)).byteLength).toBeGreaterThan(maxFileSize)
+  const parsed = parseForm(text)
+  expect(parsed).not.toBeNull()
+  expect(parseForm(serializeForm(parsed!)!)).toEqual(parsed)
+})
