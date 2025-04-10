@@ -90,3 +90,18 @@ it('blocks export and test submission while field configuration is invalid', asy
   fireEvent.click(screen.getByRole('button', { name: 'Prévia' }))
   expect((await screen.findByRole('button', { name: 'Testar envio' }) as HTMLButtonElement).disabled).toBe(true)
 })
+
+it('keeps the last valid title and label while oversized edits are corrected', () => {
+  render(<App />)
+  const title = screen.getByLabelText('Título do formulário')
+  fireEvent.change(title, { target: { value: '' } })
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Inscrição na oficina de fotografia')
+  expect((screen.getByRole('button', { name: 'Exportar JSON' }) as HTMLButtonElement).disabled).toBe(true)
+  fireEvent.change(title, { target: { value: 'Inscrição' } })
+  fireEvent.click(screen.getByRole('button', { name: 'Nome' }))
+  fireEvent.change(screen.getByLabelText('Rótulo'), { target: { value: 'x'.repeat(501) } })
+  expect(screen.getByRole('button', { name: 'Nome' })).toBeDefined()
+  expect(screen.getByRole('alert').textContent).toContain('500')
+  fireEvent.change(screen.getByLabelText('Rótulo'), { target: { value: 'Nome completo' } })
+  expect(screen.queryByRole('alert')).toBeNull()
+})

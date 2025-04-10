@@ -4,10 +4,10 @@ import { validDate } from './date'
 import { maxFields, maxOptions, maxLabelLength, maxDescriptionLength, normalizeOptionLabel } from './limits'
 
 const identifier = z.string().min(1).max(100).regex(/^[A-Za-z0-9_-]+$/).refine(value => !['__proto__', 'prototype', 'constructor'].includes(value))
-const calendarDate = z.string().refine(validDate).nullable()
+const calendarDate = z.string().refine(validDate, 'Informe uma data válida.').nullable()
 const label = z.string().max(maxLabelLength, 'Use até 500 caracteres.').refine(value => value.trim().length > 0, 'Preencha este texto.')
 const base = { id: identifier, label, description: z.string().max(maxDescriptionLength, 'Use até 2000 caracteres.'), required: z.boolean() }
-const textBounds = { placeholder: z.string().max(maxLabelLength, 'Use até 500 caracteres.'), minLength: z.number().int().nonnegative().nullable(), maxLength: z.number().int().nonnegative().nullable() }
+const textBounds = { placeholder: z.string().max(maxLabelLength, 'Use até 500 caracteres.'), minLength: z.number().int('Informe um número inteiro.').nonnegative('Informe um número não negativo.').nullable(), maxLength: z.number().int('Informe um número inteiro.').nonnegative('Informe um número não negativo.').nullable() }
 const options = z.unknown().superRefine((value, ctx) => {
   if (Array.isArray(value) && value.length > maxOptions) ctx.addIssue({ code: 'custom', message: 'Use até 50 opções.', fatal: true })
 }).pipe(z.array(z.object({ id: identifier, label }).strict()).min(1, 'Adicione uma opção.').max(maxOptions))
@@ -16,11 +16,11 @@ const field = z.discriminatedUnion('type', [
   z.object({ ...base, type: z.literal('longText'), ...textBounds }).strict(),
   z.object({ ...base, type: z.literal('email'), placeholder: z.string().max(maxLabelLength, 'Use até 500 caracteres.') }).strict(),
   z.object({ ...base, type: z.literal('url'), placeholder: z.string().max(maxLabelLength, 'Use até 500 caracteres.') }).strict(),
-  z.object({ ...base, type: z.literal('number'), placeholder: z.string().max(maxLabelLength, 'Use até 500 caracteres.'), min: z.number().finite().nullable(), max: z.number().finite().nullable() }).strict(),
+  z.object({ ...base, type: z.literal('number'), placeholder: z.string().max(maxLabelLength, 'Use até 500 caracteres.'), min: z.number().finite('Informe um número finito.').nullable(), max: z.number().finite('Informe um número finito.').nullable() }).strict(),
   z.object({ ...base, type: z.literal('date'), min: calendarDate, max: calendarDate }).strict(),
   z.object({ ...base, type: z.literal('select'), options }).strict(),
   z.object({ ...base, type: z.literal('singleChoice'), options }).strict(),
-  z.object({ ...base, type: z.literal('multipleChoice'), options, minSelections: z.number().int().nonnegative().nullable(), maxSelections: z.number().int().nonnegative().nullable() }).strict(),
+  z.object({ ...base, type: z.literal('multipleChoice'), options, minSelections: z.number().int('Informe um número inteiro.').nonnegative('Informe um número não negativo.').nullable(), maxSelections: z.number().int('Informe um número inteiro.').nonnegative('Informe um número não negativo.').nullable() }).strict(),
   z.object({ ...base, type: z.literal('consent') }).strict(),
 ])
 export const fieldSchema = field.superRefine((item, ctx) => {
