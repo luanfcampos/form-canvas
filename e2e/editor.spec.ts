@@ -27,9 +27,11 @@ test('edits, validates, saves, reloads and transfers a form', async ({ page }) =
   await page.reload()
   await page.getByRole('button', { name: 'Prévia', exact: true }).click()
   await expect(page.getByLabel('Nome *')).toHaveValue('')
+  await page.getByLabel('Título do formulário').fill('Antes da importação')
   await page.locator('input[type=file]').setInputFiles(await exported.path())
   await page.getByRole('button', { name: 'Substituir', exact: true }).click()
   await page.getByRole('button', { name: 'Desfazer' }).click()
+  await expect(page.getByLabel('Título do formulário')).toHaveValue('Antes da importação')
 })
 
 test('has no detectable accessibility violations in editor, preview and dialog', async ({ page }) => {

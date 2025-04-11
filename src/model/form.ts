@@ -1,3 +1,5 @@
+import { maxFields } from './limits'
+
 export type FieldType = 'shortText' | 'longText' | 'email' | 'number' | 'date' | 'select' | 'singleChoice' | 'multipleChoice' | 'consent' | 'url'
 
 export interface Option { id: string; label: string }
@@ -48,7 +50,7 @@ export function exampleForm(id: CreateId = createId): FormDefinition {
   ] }
 }
 export function insertField(form: FormDefinition, field: Field, index: number): FormDefinition {
-  if (form.fields.some(item => item.id === field.id) || !Number.isInteger(index) || index < 0 || index > form.fields.length) return form
+  if (form.fields.length >= maxFields || form.fields.some(item => item.id === field.id) || !Number.isInteger(index) || index < 0 || index > form.fields.length) return form
   return { ...form, fields: [...form.fields.slice(0, index), field, ...form.fields.slice(index)] }
 }
 export function removeField(form: FormDefinition, id: string): FormDefinition {

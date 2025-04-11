@@ -1,6 +1,8 @@
-import { closestCenter, pointerWithin, DndContext, KeyboardSensor, PointerSensor, TouchSensor, type CollisionDetection, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
-import { SortableContext, sortableKeyboardCoordinates, verticalListSortingStrategy } from '@dnd-kit/sortable'
+import { closestCenter, pointerWithin, DndContext, KeyboardSensor, MouseSensor, TouchSensor, type CollisionDetection, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
+import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { InsertionPoint, PaletteItem, SortableField } from './editor/DragControls'
+import { editorKeyboardCoordinates } from './editor/keyboard'
+import { maxFields } from './model/limits'
 import { insertFromDrag } from './editor/drag'
 import { readInitialDraft, useDraft } from './storage/useDraft'
 import { maxFileSize, parseForm, serializeForm } from './files/portability'
@@ -52,9 +54,10 @@ export function App() {
   useEffect(() => {
     if (replacement) dialog.current?.showModal()
   }, [replacement])
-  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }), useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 6 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }))
+  const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 8 } }), useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 6 } }), useSensor(KeyboardSensor, { coordinateGetter: editorKeyboardCoordinates }))
   const collision: CollisionDetection = args => (args.pointerCoordinates ? pointerWithin : closestCenter)({ ...args, droppableContainers: args.droppableContainers.filter(item => String(item.id).startsWith(String(args.active.id).startsWith('palette:') ? 'insert:' : 'field:')) })
   function onDragEnd(event: DragEndEvent) {
+    endGroup()
     if (String(event.active.id).startsWith('field:')) {
       const id = String(event.active.id).slice(6)
       const target = event.over && String(event.over.id).startsWith('field:') ? String(event.over.id).slice(6) : null
@@ -76,7 +79,7 @@ export function App() {
   const field = form.fields.find(item => item.id === selected)
 
   function add(type: FieldType) {
-    if (form.fields.length >= 100) return
+    if (form.fields.length >= maxFields) return
     const next = createField(type)
     setForm(current => insertField(current, next, current.fields.length))
     setSelected(next.id)
@@ -156,8 +159,8 @@ export function App() {
       }}><div className="grid flex-1 grid-cols-1 wrap-anywhere md:grid-cols-[12rem_minmax(0,1fr)] xl:grid-cols-[16rem_minmax(0,1fr)_18rem]">
         <aside id="field-panel" aria-label="Campos" className={`${mobilePanel === 'fields' ? 'block' : 'hidden'} border-b border-slate-200 p-5 md:block md:border-r md:border-b-0`}>
           <h2 id="palette-heading" tabIndex={-1} className="flex items-center gap-2 font-semibold"><LayoutGrid size={18} aria-hidden="true" /> Campos</h2>
-          {form.fields.length >= 100 && <p className="mt-2 text-sm">Limite de 100 campos atingido.</p>}
-          <div className="mt-3 grid gap-2">{fieldCatalog.map(item => <PaletteItem key={item.type} type={item.type} label={item.label} disabled={form.fields.length >= 100} onAdd={() => add(item.type)} />)}</div>
+          {form.fields.length >= maxFields && <p className="mt-2 text-sm">Limite de 100 campos atingido.</p>}
+          <div className="mt-3 grid gap-2">{fieldCatalog.map(item => <PaletteItem key={item.type} type={item.type} label={item.label} disabled={form.fields.length >= maxFields} onAdd={() => add(item.type)} />)}</div>
         </aside>
         <main className={`workspace min-w-0 bg-slate-100 p-4 sm:p-8 xl:p-12 ${showPreview ? 'xl:grid xl:grid-cols-2 xl:items-start xl:gap-4' : ''}`}>
           <div className={showPreview ? 'hidden xl:block' : 'block'}>
@@ -170,7 +173,7 @@ export function App() {
               <div className="mt-3 flex flex-wrap gap-2 text-sm">
                 <button disabled={index === 0} onClick={event => { const button = event.currentTarget; move(item.id, index - 1); requestAnimationFrame(() => button.disabled ? document.getElementById(`sortable-${item.id}`)?.querySelector<HTMLButtonElement>('button')?.focus() : button.focus()) }} aria-label={`Mover ${item.label} para cima`} className="rounded border px-2 py-1 disabled:opacity-40">Subir</button>
                 <button disabled={index === form.fields.length - 1} onClick={event => { const button = event.currentTarget; move(item.id, index + 1); requestAnimationFrame(() => button.disabled ? document.getElementById(`sortable-${item.id}`)?.querySelector<HTMLButtonElement>('button')?.focus() : button.focus()) }} aria-label={`Mover ${item.label} para baixo`} className="rounded border px-2 py-1 disabled:opacity-40">Descer</button>
-                <button disabled={form.fields.length >= 100} onClick={() => { const next = duplicateField(form, item.id); setForm(next); setSelected(next.fields[index + 1]?.id ?? null); setAnnouncement(`${item.label} duplicado.`) }} aria-label={`Duplicar ${item.label}`} className="rounded border px-2 py-1 disabled:opacity-40">Duplicar</button>
+                <button disabled={form.fields.length >= maxFields} onClick={() => { const next = duplicateField(form, item.id); setForm(next); setSelected(next.fields[index + 1]?.id ?? null); setAnnouncement(`${item.label} duplicado.`) }} aria-label={`Duplicar ${item.label}`} className="rounded border px-2 py-1 disabled:opacity-40">Duplicar</button>
                 <button onClick={() => remove(item.id)} aria-label={`Excluir ${item.label}`} className="rounded border px-2 py-1">Excluir</button>
               </div>
             </SortableField>)}</ol></SortableContext>}

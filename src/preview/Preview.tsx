@@ -48,7 +48,7 @@ function PreviewForm({ form, definitionInvalid = false }: Props) {
   }, [form.fields, getValues, setValue, unregister, trigger, clearErrors])
   return <section aria-label="Prévia do formulário" className="mx-auto max-w-3xl rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
     <p className="text-sm font-semibold text-indigo-700">Prévia</p>
-    <h2 className="mt-2 text-2xl font-bold">{form.title}</h2>
+    <h1 className="mt-2 text-2xl font-bold">{form.title}</h1>
     {form.description && <p className="mt-2">{form.description}</p>}
     <p className="mt-3 text-sm text-slate-600">Use apenas dados fictícios nesta prévia.</p>
     <form autoComplete="off" className="mt-6 grid gap-5" noValidate onChangeCapture={() => setSuccess(false)} onSubmit={event => { if (form.fields.length === 0 || definitionInvalid) { event.preventDefault(); return } void handleSubmit(() => { setSubmitted(true); setSuccess(true) }, invalid => {
