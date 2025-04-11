@@ -49,3 +49,35 @@ it('validates locally, shows a summary and clears answers without changing the f
   expect((screen.getByLabelText('Nome *') as HTMLInputElement).value).toBe('')
   expect(form.fields).toHaveLength(3)
 })
+
+it('clears answers when the document identity changes despite reused field IDs', () => {
+  const form = exampleForm()
+  const { rerender } = render(<Preview form={form} />)
+  fireEvent.change(screen.getByLabelText('Nome *'), { target: { value: 'Ana' } })
+  rerender(<Preview form={{ ...form, id: 'another-document' }} />)
+  expect((screen.getByLabelText('Nome *') as HTMLInputElement).value).toBe('')
+})
+it('invalidates a successful submission when rules change', async () => {
+  const original = exampleForm()
+  const field = original.fields[0]!
+  if (field.type !== 'shortText') throw new Error()
+  const form = { ...original, fields: [field] }
+  const { rerender } = render(<Preview form={form} />)
+  fireEvent.change(screen.getByLabelText('Nome *'), { target: { value: 'Lu' } })
+  fireEvent.click(screen.getByText('Testar envio'))
+  await screen.findByText(/Teste concluído/)
+  rerender(<Preview form={{ ...form, fields: [{ ...field, minLength: 3 }] }} />)
+  await screen.findByText(/Informe pelo menos/)
+  expect(screen.queryByText(/Teste concluído/)).toBeNull()
+})
+it('keeps DOM identifiers unique for imported IDs and focuses the matching error', async () => {
+  const form = exampleForm()
+  const field = form.fields[0]!
+  render(<Preview form={{ ...form, fields: [{ ...field, id: 'a', description: 'Ajuda' }, { ...field, id: 'a-description', label: 'Segundo' }] }} />)
+  const ids = Array.from(document.querySelectorAll('[id]'), element => element.id)
+  expect(new Set(ids).size).toBe(ids.length)
+  fireEvent.click(screen.getByText('Testar envio'))
+  const link = await screen.findByRole('link', { name: 'Segundo' })
+  fireEvent.click(link)
+  expect(document.activeElement).toBe(screen.getByLabelText('Segundo *'))
+})
